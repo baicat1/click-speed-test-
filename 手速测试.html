@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>手速测试 - Click Speed Test</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: #fff;
+            overflow-x: hidden;
+        }
+
+        /* ===== 顶部标题 ===== */
+        .header {
+            text-align: center;
+            padding: 30px 20px 10px;
+        }
+
+        .header h1 {
+            font-size: 2.4em;
+            background: linear-gradient(90deg, #00f5ff, #ff00e5);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-shadow: none;
+            margin-bottom: 6px;
+        }
+
+        .header p {
+            color: rgba(255,255,255,0.5);
+            font-size: 0.95em;
+        }
+
+        /* ===== 时长选择 ===== */
+        .duration-bar {
+            display: flex;
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .duration-btn {
+            padding: 8px 22px;
+            border: 2px solid rgba(255,255,255,0.2);
+            border-radius: 20px;
+            background: transparent;
+            color: rgba(255,255,255,0.6);
+            font-size: 0.95em;
+            cursor: pointer;
+            transition: all 0.25s;
+        }
+
+        .duration-btn:hover {
+            border-color: rgba(0,245,255,0.5);
+            color: #fff;
+        }
+
+        .duration-btn.active {
+            background: linear-gradient(135deg, #00f5ff, #7b2ff7);
+            border-color: transparent;
+            color: #fff;
+            font-weight: 600;
+            box-shadow: 0 0 20px rgba(0,245,255,0.3);
+        }
+
+        /* ===== 统计面板 ===== */
+        .stats-row {
+            display: flex;
+            gap: 24px;
+            margin: 10px 0 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .stat-card {
+            background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 14px;
+            padding: 16px 28px;
+            text-align: center;
+            min-width: 120px;
+            backdrop-filter: blur(10px);
+        }
+
+        .stat-card .label {
+            font-size: 0.8em;
+            color: rgba(255,255,255,0.45);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+        }
+
+        .stat-card .value {
+            font-size: 2em;
+            font-weight: 700;
+        }
+
+        .stat-card .value.cps {
+            background: linear-gradient(90deg, #00f5ff, #7b2ff7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        /* ===== 点击区域 ===== */
+        .click-zone-wrapper {
+            position: relative;
+            margin: 10px 0 20px;
+        }
+
+        .click-zone {
+            width: 280px;
+            height: 280px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 40% 40%, rgba(123,47,247,0.5), rgba(15,12,41,0.9));
+            border: 3px solid rgba(0,245,255,0.3);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            user-select: none;
+            transition: transform 0.08s, box-shadow 0.2s, border-color 0.2s;
+            box-shadow: 0 0 40px rgba(0,245,255,0.15), inset 0 0 40px rgba(123,47,247,0.2);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .click-zone::before {
+            content: '';
+            position: absolute;
+            inset: -2px;
+            border-radius: 50%;
+            background: conic-gradient(from 0deg, transparent, rgba(0,245,255,0.3), transparent, rgba(255,0,229,0.3), transparent);
+            animation: spin 4s linear infinite;
+            z-index: -1;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .click-zone:hover {
+            border-color: rgba(0,245,255,0.6);
+            box-shadow: 0 0 60px rgba(0,245,255,0.25), inset 0 0 40px rgba(123,47,247,0.3);
+        }
+
+        .click-zone:active {
+            transform: scale(0.96);
+        }
+
+        .click-zone.ready {
+            border-color: rgba(0,245,255,0.5);
+        }
+
+        .click-zone.running {
+            border-color: rgba(255,0,229,0.6);
+            animation: pulse-border 0.5s ease-in-out infinite alternate;
+        }
+
+        @keyframes pulse-border {
+            from { box-shadow: 0 0 40px rgba(255,0,229,0.2), inset 0 0 40px rgba(123,47,247,0.2); }
+            to { box-shadow: 0 0 70px rgba(255,0,229,0.4), inset 0 0 60px rgba(123,47,247,0.4); }
+        }
+
+        .click-zone .big-number {
+            font-size: 4em;
+            font-weight: 800;
+            line-height: 1;
+        }
+
+        .click-zone .hint {
+            font-size: 0.9em;
+            color: rgba(255,255,255,0.5);
+            margin-top: 6px;
+        }
+
+        /* ===== 倒计时环 ===== */
+        .timer-ring {
+            position: absolute;
+            top: -15px;
+            left: -15px;
+            width: 310px;
+            height: 310px;
+            pointer-events: none;
+        }
+
+        .timer-ring circle {
+            fill: none;
+            stroke-width: 4;
+            stroke-linecap: round;
+            transform: rotate(-90deg);
+            transform-origin: center;
+        }
+
+        .timer-ring .bg {
+            stroke: rgba(255,255,255,0.05);
+        }
+
+        .timer-ring .progress {
+            stroke: url(#gradient);
+            stroke-dasharray: 942;
+            stroke-dashoffset: 0;
+            transition: stroke-dashoffset 0.1s linear;
+        }
+
+        /* ===== 结果弹窗 ===== */
+        .result-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(8px);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .result-overlay.show {
+            display: flex;
+            animation: fadeIn 0.3s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .result-card {
+            background: linear-gradient(145deg, rgba(48,43,99,0.95), rgba(15,12,41,0.98));
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 24px;
+            padding: 40px 50px;
+            text-align: center;
+            animation: scaleIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+            max-width: 400px;
+            width: 90%;
+        }
+
+        @keyframes scaleIn {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .result-card h2 {
+            font-size: 1.6em;
+            margin-bottom: 20px;
+            color: #00f5ff;
+        }
+
+        .result-card .result-cps {
+            font-size: 3.5em;
+            font-weight: 800;
+            background: linear-gradient(90deg, #00f5ff, #ff00e5);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .result-card .result-cps-label {
+            font-size: 0.9em;
+            color: rgba(255,255,255,0.5);
+            margin-bottom: 20px;
+        }
+
+        .result-card .result-details {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-bottom: 24px;
+        }
+
+        .result-card .result-details .detail {
+            text-align: center;
+        }
+
+        .result-card .result-details .detail .d-val {
+            font-size: 1.5em;
+            font-weight: 700;
+        }
+
+        .result-card .result-details .detail .d-label {
+            font-size: 0.75em;
+            color: rgba(255,255,255,0.4);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .result-card .rank {
+            font-size: 1.1em;
+            padding: 8px 16px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: inline-block;
+        }
+
+        .result-card .rank.new-record {
+            background: linear-gradient(135deg, rgba(255,215,0,0.2), rgba(255,165,0,0.2));
+            border: 1px solid rgba(255,215,0,0.4);
+            color: #ffd700;
+        }
+
+        .result-card .rank.normal {
+            background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: rgba(255,255,255,0.6);
+        }
+
+        .retry-btn {
+            padding: 12px 40px;
+            border: none;
+            border-radius: 25px;
+            background: linear-gradient(135deg, #00f5ff, #7b2ff7);
+            color: #fff;
+            font-size: 1.05em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.2s;
+            box-shadow: 0 4px 20px rgba(0,245,255,0.3);
+        }
+
+        .retry-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 30px rgba(0,245,255,0.4);
+        }
+
+        .retry-btn:active {
+            transform: scale(0.97);
+        }
+
+        /* ===== 历史最佳 ===== */
+        .best-records {
+            margin: 10px 0 30px;
+            text-align: center;
+        }
+
+        .best-records h3 {
+            font-size: 1em;
+            color: rgba(255,255,255,0.4);
+            margin-bottom: 10px;
+            letter-spacing: 1px;
+        }
+
+        .records-grid {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .record-item {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 12px;
+            padding: 10px 18px;
+            text-align: center;
+            min-width: 90px;
+        }
+
+        .record-item .r-label {
+            font-size: 0.7em;
+            color: rgba(255,255,255,0.35);
+            text-transform: uppercase;
+        }
+
+        .record-item .r-value {
+            font-size: 1.3em;
+            font-weight: 700;
+            color: #ffd700;
+        }
+
+        /* ===== 点击粒子效果 ===== */
+        .click-particle {
+            position: absolute;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: particle-fly 0.6s ease-out forwards;
+        }
+
+        @keyframes particle-fly {
+            0% { opacity: 1; transform: translate(0, 0) scale(1); }
+            100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(0); }
+        }
+
+        /* ===== 响应式 ===== */
+        @media (max-width: 480px) {
+            .header h1 { font-size: 1.8em; }
+            .click-zone { width: 220px; height: 220px; }
+            .click-zone .big-number { font-size: 3em; }
+            .timer-ring { width: 250px; height: 250px; top: -15px; left: -15px; }
+            .timer-ring circle { stroke-dasharray: 754; }
+            .stat-card { padding: 12px 18px; min-width: 90px; }
+            .stat-card .value { font-size: 1.5em; }
+            .result-card { padding: 30px 25px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- SVG 渐变定义 -->
+    <svg width="0" height="0" style="position:absolute">
+        <defs>
+            <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#00f5ff"/>
+                <stop offset="100%" stop-color="#ff00e5"/>
+            </linearGradient>
+        </defs>
+    </svg>
+
+    <div class="header">
+        <h1>⚡ 手速测试</h1>
+        <p>在限定时间内疯狂点击，看看你的手速有多快！</p>
+    </div>
+
+    <!-- 时长选择 -->
+    <div class="duration-bar">
+        <button class="duration-btn" data-duration="5">5秒</button>
+        <button class="duration-btn active" data-duration="10">10秒</button>
+        <button class="duration-btn" data-duration="30">30秒</button>
+        <button class="duration-btn" data-duration="60">60秒</button>
+    </div>
+
+    <!-- 统计面板 -->
+    <div class="stats-row">
+        <div class="stat-card">
+            <div class="label">剩余时间</div>
+            <div class="value" id="timeLeft">10.0</div>
+        </div>
+        <div class="stat-card">
+            <div class="label">CPS</div>
+            <div class="value cps" id="cpsDisplay">0.0</div>
+        </div>
+        <div class="stat-card">
+            <div class="label">总点击</div>
+            <div class="value" id="totalClicks">0</div>
+        </div>
+    </div>
+
+    <!-- 点击区域 -->
+    <div class="click-zone-wrapper">
+        <svg class="timer-ring" viewBox="0 0 310 310">
+            <circle class="bg" cx="155" cy="155" r="150"/>
+            <circle class="progress" id="timerProgress" cx="155" cy="155" r="150"/>
+        </svg>
+        <div class="click-zone ready" id="clickZone">
+            <div class="big-number" id="clickCount">0</div>
+            <div class="hint" id="clickHint">点击开始</div>
+        </div>
+    </div>
+
+    <!-- 历史最佳 -->
+    <div class="best-records">
+        <h3>🏆 历史最佳</h3>
+        <div class="records-grid" id="recordsGrid">
+            <div class="record-item"><div class="r-label">5秒</div><div class="r-value" id="best5">-</div></div>
+            <div class="record-item"><div class="r-label">10秒</div><div class="r-value" id="best10">-</div></div>
+            <div class="record-item"><div class="r-label">30秒</div><div class="r-value" id="best30">-</div></div>
+            <div class="record-item"><div class="r-label">60秒</div><div class="r-value" id="best60">-</div></div>
+        </div>
+    </div>
+
+    <!-- 结果弹窗 -->
+    <div class="result-overlay" id="resultOverlay">
+        <div class="result-card">
+            <h2>🎉 测试完成！</h2>
+            <div class="result-cps" id="resultCps">0.0</div>
+            <div class="result-cps-label">次/秒 (CPS)</div>
+            <div class="rank" id="resultRank"></div>
+            <div class="result-details">
+                <div class="detail">
+                    <div class="d-val" id="resultTotal">0</div>
+                    <div class="d-label">总点击</div>
+                </div>
+                <div class="detail">
+                    <div class="d-val" id="resultDuration">0</div>
+                    <div class="d-label">时长(秒)</div>
+                </div>
+            </div>
+            <button class="retry-btn" id="retryBtn">再来一次</button>
+        </div>
+    </div>
+
+    <script>
+        // ===== 状态管理 =====
+        const state = {
+            duration: 10,       // 当前选择的时长
+            clicks: 0,         // 当前点击次数
+            isRunning: false,   // 是否正在测试
+            startTime: null,    // 开始时间
+            timerInterval: null, // 计时器
+            animFrame: null,    // 动画帧
+        };
+
+        // ===== DOM 元素 =====
+        const $ = id => document.getElementById(id);
+        const clickZone = $('clickZone');
+        const clickCount = $('clickCount');
+        const clickHint = $('clickHint');
+        const timeLeft = $('timeLeft');
+        const cpsDisplay = $('cpsDisplay');
+        const totalClicks = $('totalClicks');
+        const timerProgress = $('timerProgress');
+        const resultOverlay = $('resultOverlay');
+        const resultCps = $('resultCps');
+        const resultTotal = $('resultTotal');
+        const resultDuration = $('resultDuration');
+        const resultRank = $('resultRank');
+        const retryBtn = $('retryBtn');
+
+        // ===== 倒计时环周长 =====
+        const circumference = 2 * Math.PI * 150; // r=150
+
+        // ===== 时长选择 =====
+        document.querySelectorAll('.duration-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (state.isRunning) return;
+                document.querySelectorAll('.duration-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                state.duration = parseInt(btn.dataset.duration);
+                timeLeft.textContent = state.duration.toFixed(1);
+                timerProgress.style.strokeDashoffset = 0;
+            });
+        });
+
+        // ===== 点击处理 =====
+        clickZone.addEventListener('mousedown', handleClick);
+        clickZone.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            handleClick(e);
+        });
+
+        function handleClick(e) {
+            if (!state.isRunning) {
+                startTest();
+            }
+            if (state.isRunning) {
+                state.clicks++;
+                clickCount.textContent = state.clicks;
+                totalClicks.textContent = state.clicks;
+                spawnParticles(e);
+            }
+        }
+
+        // ===== 开始测试 =====
+        function startTest() {
+            state.isRunning = true;
+            state.clicks = 0;
+            state.startTime = performance.now();
+            clickCount.textContent = '0';
+            totalClicks.textContent = '0';
+            clickHint.textContent = '疯狂点击！';
+            clickZone.classList.remove('ready');
+            clickZone.classList.add('running');
+
+            // 使用 requestAnimationFrame 实现流畅倒计时
+            function tick() {
+                const elapsed = (performance.now() - state.startTime) / 1000;
+                const remaining = Math.max(0, state.duration - elapsed);
+                timeLeft.textContent = remaining.toFixed(1);
+
+                // 更新CPS
+                const cps = elapsed > 0 ? (state.clicks / elapsed) : 0;
+                cpsDisplay.textContent = cps.toFixed(1);
+
+                // 更新进度环
+                const progress = elapsed / state.duration;
+                timerProgress.style.strokeDashoffset = circumference * Math.min(progress, 1);
+
+                if (remaining <= 0) {
+                    endTest();
+                    return;
+                }
+                state.animFrame = requestAnimationFrame(tick);
+            }
+            state.animFrame = requestAnimationFrame(tick);
+        }
+
+        // ===== 结束测试 =====
+        function endTest() {
+            state.isRunning = false;
+            cancelAnimationFrame(state.animFrame);
+            clickZone.classList.remove('running');
+            clickZone.classList.add('ready');
+            clickHint.textContent = '点击开始';
+
+            const cps = state.clicks / state.duration;
+            const isNewRecord = saveRecord(state.duration, cps);
+
+            // 显示结果
+            resultCps.textContent = cps.toFixed(1);
+            resultTotal.textContent = state.clicks;
+            resultDuration.textContent = state.duration;
+
+            if (isNewRecord) {
+                resultRank.textContent = '🏆 新纪录！';
+                resultRank.className = 'rank new-record';
+            } else {
+                resultRank.textContent = getRankText(cps);
+                resultRank.className = 'rank normal';
+            }
+
+            resultOverlay.classList.add('show');
+        }
+
+        // ===== 评级 =====
+        function getRankText(cps) {
+            if (cps >= 14) return '🔥 传说级！你是机器人吗？';
+            if (cps >= 11) return '⚡ 大师级！手速惊人！';
+            if (cps >= 9)  return '💪 高手级！相当不错！';
+            if (cps >= 7)  return '👍 达人级！高于平均水平';
+            if (cps >= 5)  return '😊 普通级！继续加油！';
+            return '🐢 新手级，多练练吧~';
+        }
+
+        // ===== 保存/读取记录 =====
+        function saveRecord(duration, cps) {
+            const key = 'cps_best_' + duration;
+            const prev = parseFloat(localStorage.getItem(key)) || 0;
+            if (cps > prev) {
+                localStorage.setItem(key, cps.toFixed(2));
+                loadRecords();
+                return true;
+            }
+            return false;
+        }
+
+        function loadRecords() {
+            [5, 10, 30, 60].forEach(d => {
+                const val = localStorage.getItem('cps_best_' + d);
+                $('best' + d).textContent = val ? parseFloat(val).toFixed(1) : '-';
+            });
+        }
+
+        // ===== 粒子效果 =====
+        function spawnParticles(e) {
+            const rect = clickZone.getBoundingClientRect();
+            let x, y;
+            if (e.touches) {
+                x = e.touches[0].clientX - rect.left;
+                y = e.touches[0].clientY - rect.top;
+            } else {
+                x = e.clientX - rect.left;
+                y = e.clientY - rect.top;
+            }
+
+            const colors = ['#00f5ff', '#ff00e5', '#7b2ff7', '#ffd700', '#00ff88'];
+            for (let i = 0; i < 6; i++) {
+                const p = document.createElement('div');
+                p.className = 'click-particle';
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 30 + Math.random() * 50;
+                p.style.setProperty('--tx', Math.cos(angle) * dist + 'px');
+                p.style.setProperty('--ty', Math.sin(angle) * dist + 'px');
+                p.style.left = x + 'px';
+                p.style.top = y + 'px';
+                p.style.background = colors[Math.floor(Math.random() * colors.length)];
+                clickZone.appendChild(p);
+                setTimeout(() => p.remove(), 600);
+            }
+        }
+
+        // ===== 重试 =====
+        retryBtn.addEventListener('click', () => {
+            resultOverlay.classList.remove('show');
+            timeLeft.textContent = state.duration.toFixed(1);
+            cpsDisplay.textContent = '0.0';
+            totalClicks.textContent = '0';
+            clickCount.textContent = '0';
+            timerProgress.style.strokeDashoffset = 0;
+        });
+
+        // 点击遮罩层关闭
+        resultOverlay.addEventListener('click', (e) => {
+            if (e.target === resultOverlay) {
+                resultOverlay.classList.remove('show');
+            }
+        });
+
+        // ===== 初始化 =====
+        loadRecords();
+        timerProgress.style.strokeDasharray = circumference;
+    </script>
+</body>
+</html>
